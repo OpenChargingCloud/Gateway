@@ -366,8 +366,8 @@ namespace cloud.charging.open.Gateway
         #region (protected override) OnStarted()
 
         /// <summary>
-        /// What a gateway says and does once it is up: where its API is, and
-        /// then its CSMS.
+        /// What a gateway says once it is up: where its API is. Its CSMS
+        /// the node connects right after (UseConnections).
         /// </summary>
         /// <remarks>
         /// After the web interface, so that a gateway whose CSMS is unreachable
@@ -375,12 +375,12 @@ namespace cloud.charging.open.Gateway
         /// - and the page where the address that was wrong is put right. A
         /// CSMS that does not answer is logged and shown, not fatal.
         /// </remarks>
-        protected override async Task OnStarted()
+        protected override Task OnStarted()
         {
 
             Log.Info($"The JSON API is at {APIURL}v1/status", "web", "http");
 
-            await ConnectConfiguredConnections();
+            return Task.CompletedTask;
 
         }
 
@@ -410,14 +410,13 @@ namespace cloud.charging.open.Gateway
         #region (protected override) OnStopping()
 
         /// <summary>
-        /// Hang up what this gateway connected to, and then close the port of the
-        /// stations below it - a station still connected has somewhere for its
-        /// last messages to go while the CSMS is let go of.
+        /// Close the port of the stations below it, once the node has hung up
+        /// what this gateway connected to (UseConnections) - a station still
+        /// connected has somewhere for its last messages to go while the CSMS
+        /// is let go of.
         /// </summary>
         protected override async Task OnStopping()
         {
-
-            await HangUp();
 
             StopCommissioning("the gateway is stopping");
 

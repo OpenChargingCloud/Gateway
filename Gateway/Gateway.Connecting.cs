@@ -124,7 +124,9 @@ namespace cloud.charging.open.Gateway
         /// The stores of what this gateway connects to - the connections and their
         /// credentials, the key it signs in with over SSH - beside the
         /// configuration file, and how it believes the servers of its
-        /// connections by their key pins.
+        /// connections by their key pins: the node's (UseConnections), which
+        /// also connects them once the gateway is up and hangs up on them when
+        /// it stops. On top, what only a gateway has.
         /// </summary>
         /// <remarks>
         /// The keys and certificates a connection holds up have no store here:
@@ -133,39 +135,18 @@ namespace cloud.charging.open.Gateway
         private void BuildConnectionStores()
         {
 
-            var directory = Path.GetDirectoryName(Path.GetFullPath(ConfigFile.Path)) ?? ".";
-
-            Connections = new ConnectionStore(
-                              Path.Combine(directory, ConnectionStore.DefaultDirectoryName),
-                              TimeProvider,
-                              NodeNoun
-                          );
+            UseConnections(
+                new ConnectionRules(),
+                $"gateway@{Environment.MachineName}",
+                "ocpp"
+            );
 
             // What is held back for a CSMS that is not connected, of a charging
             // session that began at it: beside the connections, and so kept over a
             // restart.
-            HeldBackDirectory = Path.Combine(directory, HeldBackMessages.DefaultDirectoryName);
+            HeldBackDirectory = Path.Combine(Path.GetDirectoryName(Connections.Path) ?? ".", HeldBackMessages.DefaultDirectoryName);
 
-            keyPinning       = NewKeyPinning();
             OCPPConnecting.MakeTLSClientSource();
-
-            // Which identities exist is the certificate store's business and
-            // changes while this one is alive, so it is asked rather than told
-            // once.
-            Connections.KnownCertificateIds   = () => Certificates.ByKind(CertificateKind.TLSIdentity).Select(entry => entry.Id);
-            Connections.OnNotice             += (level, message) => Log.Log(level, message, "ocpp", "connections");
-
-            // What is written down is what is connected, from the moment it is
-            // written - once this gateway has started; see WWCPNode.Peers.cs.
-            Connections.OnConnectionsChanged += () => _ = ApplyConnectionChanges();
-
-            SshKey = new SshClientKey(
-                         Path.Combine(Connections.Path, SshClientKey.DirectoryName),
-                         $"gateway@{Environment.MachineName}",
-                         NodeNoun:  NodeNoun
-                     );
-
-            SshKey.OnNotice += (level, message) => Log.Log(level, message, "ocpp", "connections", "ssh", "security");
 
             // And the keys somebody made beside it, on the page of the client
             // identities: read now, so that a connection that names one is
