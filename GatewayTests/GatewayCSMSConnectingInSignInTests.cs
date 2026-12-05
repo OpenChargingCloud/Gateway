@@ -539,7 +539,16 @@ namespace cloud.charging.open.Gateway.Tests
             => String.Join(Environment.NewLine, said);
 
         /// <summary>
-        /// Whether the log says the given text within ThroughWithin.
+        /// What the log says of a certificate of the CSMS refused in the TLS handshake. What follows
+        /// it is the operating system's own words at times, in its language.
+        /// </summary>
+        private String RefusedInTheHandshake
+            => $"The certificate of 'CN={CSMSName}' was refused";
+
+        /// <summary>
+        /// Whether the log says the given text within ThroughWithin: a refusal, waited for before
+        /// NeverConnected watches the CSMS stay out - its first attempt comes after 6 s at times,
+        /// and a test that watched only that long would pass without it having tried at all.
         /// </summary>
         private async Task<Boolean> UntilSaid(String Text)
         {
@@ -637,6 +646,9 @@ namespace cloud.charging.open.Gateway.Tests
 
             await ACSMSThatConnects(CSMSName.ToString(), Identity: AnIdentity(CSMSName.ToString()));
 
+            Assert.That(await UntilSaid($"the WebSocket login '{CSMSName}' is let in by its key pins, and the key of this certificate is none of them"),
+                        Is.True, $"the CSMS was not refused within {ThroughWithin.TotalSeconds} s:{Environment.NewLine}{Log}");
+
             Assert.That(await NeverConnected(id), Is.True, "a key its login does not pin was let in");
 
         }
@@ -691,6 +703,12 @@ namespace cloud.charging.open.Gateway.Tests
             // the name of the CSMS by the name it is issued to - at the door of the station server,
             // which takes no certificate for a path that is not its common name.
             await ACSMSThatConnects(CSMSName.ToString(), Identity: AnIdentity(IssuedTo, another));
+
+            // Another authority's certificate is refused in the handshake, one of the site's
+            // authority to another name at the door.
+            Assert.That(await UntilSaid(ByAnotherCA ? RefusedInTheHandshake
+                                                    : $"'{CSMSName}' is the name 'The CSMS, connecting' comes under, and it signed in as '{IssuedTo}'"),
+                        Is.True, $"the CSMS was not refused within {ThroughWithin.TotalSeconds} s:{Environment.NewLine}{Log}");
 
             Assert.That(await NeverConnected(id), Is.True, ByAnotherCA ? "another authority's certificate was let in" : "a certificate issued to another name was let in");
 
@@ -858,6 +876,8 @@ namespace cloud.charging.open.Gateway.Tests
 
             await ACSMSThatConnects(CSMSName.ToString(), Identity: AnIdentity(CSMSName.ToString(), operatorCA, WithItsSubCA: false));
 
+            Assert.That(await UntilSaid(RefusedInTheHandshake), Is.True, $"the CSMS was not refused within {ThroughWithin.TotalSeconds} s:{Environment.NewLine}{Log}");
+
             Assert.That(await NeverConnected(id), Is.True, "its certificate alone was let in, though nobody told the gateway the sub-CA above it");
 
             Assert.That(gateway.ClientTrust.TryAdd(operatorCA.Intermediate!.ExportCertificatePem() + "\n" + operatorCA.Certificate.ExportCertificatePem(),
@@ -897,6 +917,8 @@ namespace cloud.charging.open.Gateway.Tests
                         Is.True, keptError);
 
             await ACSMSThatConnects(CSMSName.ToString(), Identity: AnIdentity(CSMSName.ToString(), another, WithItsSubCA: SentAlong));
+
+            Assert.That(await UntilSaid(RefusedInTheHandshake), Is.True, $"the CSMS was not refused within {ThroughWithin.TotalSeconds} s:{Environment.NewLine}{Log}");
 
             Assert.That(await NeverConnected(id), Is.True, "a certificate of an issuing CA of another authority was let in");
 
