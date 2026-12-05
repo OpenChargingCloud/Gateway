@@ -32,6 +32,7 @@ using org.GraphDefined.Vanaheimr.Hermod.HTTP;
 using org.GraphDefined.Vanaheimr.Hermod.Messaging;
 using org.GraphDefined.Vanaheimr.Hermod.SSH;
 using org.GraphDefined.Vanaheimr.Hermod.SSH.Client;
+using org.GraphDefined.Vanaheimr.Hermod.WebSocket;
 
 using cloud.charging.open.protocols.OCPP.SSH;
 using cloud.charging.open.protocols.WWCP.Node.Certificates;
@@ -453,6 +454,14 @@ namespace cloud.charging.open.Gateway.Tests
                                   new JProperty("ocpp", new JObject(new JProperty("nodeId", "csms"))));
 
             }
+
+            // What a client of this process learns of a server - that it is reached over HTTP/3
+            // as well (Alt-Svc, RFC 7838) - is kept for the process, by its address and port. The
+            // port of the gateway is picked at random, and a server of an earlier test may have had
+            // it and said so. This CSMS is new and has heard nothing: asked over HTTP/3 instead, the
+            // gateway answers a certificate it does not accept with a 403, which a connection takes
+            // as final for a while, where over TCP the handshake fails and is tried again at once.
+            WebSocketAlternativeServices.Forget(URL.Parse($"wss://127.0.0.1:{port}/"));
 
             csms = await TestPorts.StartedOnFreshPorts(Made);
 
