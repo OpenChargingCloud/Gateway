@@ -30,6 +30,7 @@ using NUnit.Framework;
 using org.GraphDefined.Vanaheimr.Illias;
 using org.GraphDefined.Vanaheimr.Hermod;
 using org.GraphDefined.Vanaheimr.Hermod.HTTP;
+using org.GraphDefined.Vanaheimr.Hermod.WebSocket;
 
 using cloud.charging.open.protocols.WWCP.NetworkingNode;
 using cloud.charging.open.protocols.WWCP.Node.Configuration;
@@ -1242,6 +1243,96 @@ namespace cloud.charging.open.Gateway.Tests
                 Assert.That(AskedFor(again, "cs001"),       Is.EqualTo(new[] { "BootNotification", "StatusNotification", "StatusNotification", "Heartbeat" }),
                                                             $"back again, the first one was not told who the station is, or did not get what it sent next ({Mode}).{Environment.NewLine}{Log}");
                 Assert.That(AskedFor(second, "cs001"),      Does.Not.Contain("Heartbeat"), "the second one got what the station sent after the first one returned");
+            });
+
+        }
+
+        #endregion
+
+        #region ABackEndOnDemandThatASessionBelongsTo_IsConnectedTo_UntilTheSessionHasEnded()
+
+        /// <summary>
+        /// A charging session belongs to a back end connected to on demand only - a primary that was
+        /// taken over from - and not connected: the gateway connects to it by itself, sends it what is
+        /// held back for it and what follows of the session, and hangs it up once the session has ended
+        /// and all of it is delivered ("CSMS Migration with EVQI Transport Extensions", section 11).
+        /// </summary>
+        [Test]
+        public async Task ABackEndOnDemandThatASessionBelongsTo_IsConnectedTo_UntilTheSessionHasEnded()
+        {
+
+            Assume.That(!Is16 && !Overlay, "once is enough: what is tested is when the gateway connects, not what it passes on");
+
+            await TheGateway();
+
+            var got   = new ConcurrentQueue<String>();
+
+            await using var before = new WebSocketServer(HTTPPort:               TestPorts.Free(),
+                                                         SecWebSocketProtocols:  [ "ocpp2.1" ],
+                                                         DisableWebSocketPings:  true,
+                                                         AutoStart:              true);
+
+            before.AddOrUpdateHTTPBasicAuth(GatewayId, ItsPassword);
+
+            before.OnTextMessageReceived += async (timestamp, server, connection, frame, eventTrackingId, text, cancellationToken) => {
+
+                var message = Frame(text);
+
+                if (message[0].Value<Int32>() != 2)
+                    return;
+
+                if (ActionOf(message) == "TransactionEvent")
+                    got.Enqueue($"{PayloadOf(message)?["eventType"]} {PayloadOf(message)?["transactionInfo"]?["transactionId"]}");
+
+                await server.SendTextMessage(connection,
+                                             new JArray(3, IdOf(message), ActionOf(message) == "BootNotification"
+                                                                              ? new JObject(new JProperty("status",       "Accepted"),
+                                                                                            new JProperty("currentTime",  DateTimeOffset.UtcNow.ToString("o")),
+                                                                                            new JProperty("interval",     300))
+                                                                              : new JObject()).ToString(Formatting.None));
+
+            };
+
+            Assert.That(gateway!.Connections.TryAddPasswordAuthentication(User_Id.Parse(GatewayId), ItsPassword, I18NString.Create("What the gateway signs in with"),
+                                                                           out var login, out var error),
+                        Is.True, error);
+
+            // Connected to on demand only, as a primary that was taken over from is.
+            Assert.That(gateway.Connections.TryAddConnection(I18NString.Create("The CSMS before"), URL.Parse($"ws://127.0.0.1:{before.IPPort}/{GatewayId}"), "CSMS",
+                                                             false, login, null, out var id, out error),
+                        Is.True, error);
+
+            var peer = PeerOf(id!);
+
+            Assert.That(gateway.Connections.IsPersistent(gateway.Connections.Peers.Single(one => one.Id == peer)), Is.False);
+
+            await using var cs001 = await AStation(User_Id.Parse("cs001"));
+
+            Target ("before", id!);
+            Forward("cs001",  "before");
+
+            gateway.HeldBack.Bind(NetworkingNode_Id.Parse("cs001"), "tx-1", peer);
+
+            Assert.That(before.WebSocketConnections.Count(), Is.Zero, "the gateway connected to a back end on demand before anybody asked");
+
+            await cs001.Send(Updated("update-1", "tx-1", 1));
+            Assert.That(KindOf(await cs001.AnswerTo("update-1")), Is.EqualTo(3), Log);
+
+            await Until(() => got.Contains("Updated tx-1"), "What was held back being sent to the back end the session belongs to");
+
+            Assert.That(before.WebSocketConnections.Count(), Is.EqualTo(1), Log);
+
+            await cs001.Send(Ended("end-1", "tx-1", 2));
+            Assert.That(KindOf(await cs001.AnswerTo("end-1")), Is.EqualTo(3), Log);
+
+            await Until(() => got.Contains("Ended tx-1"),                         "The end of the session being sent to the back end it belongs to");
+            await Until(() => before.WebSocketConnections.Count() == 0 &&
+                              Log.Contains($"'{peer}' is hung up: the last charging session"),  "The back end being hung up after the session has ended");
+
+            Assert.Multiple(() => {
+                Assert.That(got.ToArray(),                     Is.EqualTo(new[] { "Updated tx-1", "Ended tx-1" }), Log);
+                Assert.That(gateway.HeldBack.SessionsOf(peer), Is.Zero);
+                Assert.That(gateway.HeldBack.CountFor(peer),   Is.Zero);
             });
 
         }
