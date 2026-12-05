@@ -24,6 +24,7 @@ using cloud.charging.open.protocols.WWCP.Node.Certificates;
 
 using cloud.charging.open.protocols.WWCP.Node.Connections;
 using cloud.charging.open.protocols.WWCP.Node.Logins;
+using cloud.charging.open.protocols.OCPP.Node;
 using cloud.charging.open.protocols.OCPP.Node.Serving;
 
 using cloud.charging.open.Gateway.Configuration;
@@ -136,7 +137,7 @@ namespace cloud.charging.open.Gateway
         {
 
             UseConnections(
-                new ConnectionRules(),
+                OCPPConnecting.Rules,
                 $"gateway@{Environment.MachineName}",
                 "ocpp"
             );
