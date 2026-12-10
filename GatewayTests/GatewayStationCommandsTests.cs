@@ -450,8 +450,9 @@ namespace cloud.charging.open.Gateway.Tests
         /// <summary>
         /// The server keys the stations pin, at the console, each valid from
         /// its start until its end: none to begin with, then one made and
-        /// presented, one announced without a start and switched to, one made
-        /// beside them with a start ahead and given an end - the newest valid
+        /// presented, one made beside it with a start ahead, one announced
+        /// without a start and switched to - the switch leaving the planned
+        /// start alone -, and an end given to the one ahead: the newest valid
         /// key presented throughout, and the log naming the gateway.
         /// </summary>
         [Test]
@@ -467,13 +468,13 @@ namespace cloud.charging.open.Gateway.Tests
             var made       = await cli.Execute("serverKeys create");
             var current    = store.PresentedServerKey(listener)!;
             var listed     = await cli.Execute("serverKeys list");
+            var ahead      = await cli.Execute("serverKeys create from 2099-01-01T00:00");
+            var later      = store.ServerKeys(listener).Single(key => key.Id != current.Id);
+            var stillShown = store.PresentedServerKey(listener)?.Id;
             var announced  = await cli.Execute("serverKeys next");
-            var next       = store.ServerKeys(listener).Single(key => key.Id != current.Id);
+            var next       = store.ServerKeys(listener).Single(key => key.Id != current.Id && key.Id != later.Id);
             var both       = await cli.Execute("serverKeys");
             var switched   = await cli.Execute("serverKeys switch");
-            var ahead      = await cli.Execute("serverKeys create from 2099-01-01T00:00");
-            var later      = store.ServerKeys(listener).Single(key => key.Id != current.Id && key.Id != next.Id);
-            var stillShown = store.PresentedServerKey(listener)?.Id;
             var all        = await cli.Execute("serverKeys");
             var windowed   = await cli.Execute($"serverKeys window {later.Id} until 2099-06-01T00:00");
             var noTime     = await cli.Execute($"serverKeys window {later.Id} until soon");
@@ -486,13 +487,14 @@ namespace cloud.charging.open.Gateway.Tests
                 Assert.That(made.First(),       Is.EqualTo($"key pin       {current.KeyPin.ToHex()}  {current.Id}, from when it was made, no end"));
                 Assert.That(listed.First(),     Does.StartWith($"key pin       {current.KeyPin.ToHex()}  {current.Id}, presented").And.EndWith("in its carrier certificate"));
                 Assert.That(listed,             Has.Some.StartWith($"  {current.Id}  presented "));
-                Assert.That(announced.First(),  Is.EqualTo($"next key pin  {next.KeyPin.ToHex()}  {next.Id}, no start yet"));
-                Assert.That(both,               Has.Some.StartWith($"key pin       {current.KeyPin.ToHex()}  {current.Id}, presented"));
-                Assert.That(both,               Has.Some.StartWith($"  {next.Id}  ahead ").And.EndWith("no start yet, no end"));
-                Assert.That(switched.First(),   Does.Contain($"'{next.Id}'").And.Contain(next.KeyPin.ToHex()));
                 Assert.That(ahead.First(),      Is.EqualTo($"key pin       {later.KeyPin.ToHex()}  {later.Id}, from 2099-01-01 00:00, no end"));
                 Assert.That(ahead,              Has.Some.StartWith("Hand its key pin to the charging stations"));
-                Assert.That(stillShown,         Is.EqualTo(next.Id));
+                Assert.That(stillShown,         Is.EqualTo(current.Id));
+                Assert.That(announced.First(),  Is.EqualTo($"next key pin  {next.KeyPin.ToHex()}  {next.Id}, no start yet"));
+                Assert.That(both,               Has.Some.StartWith($"key pin       {current.KeyPin.ToHex()}  {current.Id}, presented"));
+                Assert.That(both,               Has.Some.StartWith($"  {later.Id}  ahead ").And.EndWith("from 2099-01-01 00:00, no end"));
+                Assert.That(both,               Has.Some.StartWith($"  {next.Id}  ahead ").And.EndWith("no start yet, no end"));
+                Assert.That(switched.First(),   Does.Contain($"'{next.Id}'").And.Contain(next.KeyPin.ToHex()));
                 Assert.That(all,                Has.Some.StartWith($"key pin       {next.KeyPin.ToHex()}  {next.Id}, presented"));
                 Assert.That(all,                Has.Some.StartWith($"  {current.Id}  valid "));
                 Assert.That(all,                Has.Some.StartWith($"  {later.Id}  ahead ").And.EndWith("from 2099-01-01 00:00, no end"));
