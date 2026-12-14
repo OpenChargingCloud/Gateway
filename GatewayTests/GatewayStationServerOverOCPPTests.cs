@@ -965,6 +965,62 @@ namespace cloud.charging.open.Gateway.Tests
 
         #endregion
 
+        #region SignaturePolicy_UsesTheGatewaysRolesAndActionPermissions()
+
+        /// <summary>
+        /// The gateway's signature policy ships GatewayActionPermissions.Default() and resolves each
+        /// signer role against the gateway's own role model (and returns nothing for an unknown role).
+        /// </summary>
+        [Test]
+        public void SignaturePolicy_UsesTheGatewaysRolesAndActionPermissions()
+        {
+
+            var policy = gateway.Node.OCPP.SignaturePolicy;
+            var rules  = policy.ActionPermissions.ToArray();
+
+            var resetOnIdle    = rules.FirstOrDefault(r => r.Action == "Reset" && r.Where.Count == 1);
+            var resetImmediate = rules.FirstOrDefault(r => r.Action == "Reset" && r.Where.Count == 0);
+            var triggerCert    = rules.FirstOrDefault(r => r.Action == "TriggerMessage" && r.Where.Count == 1);
+            var triggerOther   = rules.FirstOrDefault(r => r.Action == "TriggerMessage" && r.Where.Count == 0);
+
+            var operatorPerms  = policy.PermissionsOfRole?.Invoke("operator").ToArray()    ?? [];
+            var supportPerms   = policy.PermissionsOfRole?.Invoke("support").ToArray()     ?? [];
+            var adminPerms     = policy.PermissionsOfRole?.Invoke("systemadmin").ToArray() ?? [];
+            var unknownPerms   = policy.PermissionsOfRole?.Invoke("no-such-role").ToArray() ?? [];
+
+            Assert.Multiple(() => {
+
+                Assert.That(rules, Is.Not.Empty);
+
+                Assert.That(resetOnIdle?.Permissions,    Is.EqualTo(new[] { "reset:run" }));
+                Assert.That(resetOnIdle?.Where[0].Matches(new JObject(new JProperty("type", "OnIdle"))),    Is.True);
+                Assert.That(resetOnIdle?.Where[0].Matches(new JObject(new JProperty("type", "Immediate"))), Is.False);
+                Assert.That(resetImmediate?.Permissions, Is.EqualTo(new[] { "reset-immediate:run" }));
+
+                Assert.That(triggerCert?.Permissions,    Is.EqualTo(new[] { "certificates:edit" }));
+                Assert.That(triggerCert?.Where[0].Matches(new JObject(new JProperty("requestedMessage", "SignChargingStationCertificate"))), Is.True);
+                Assert.That(triggerCert?.Where[0].Matches(new JObject(new JProperty("requestedMessage", "Heartbeat"))),                      Is.False);
+                Assert.That(triggerOther?.Permissions,   Is.EqualTo(new[] { "node:run" }));
+
+                Assert.That(rules.Single(r => r.Action == "SetNetworkProfile").Permissions,     Is.EqualTo(new[] { "connections:edit" }));
+                Assert.That(rules.Single(r => r.Action == "InstallSSHKey").Permissions,         Is.EqualTo(new[] { "stations:edit" }));
+                Assert.That(rules.Single(r => r.Action == "DeleteSSHKey").Permissions,          Is.EqualTo(new[] { "stations:edit" }));
+                Assert.That(rules.Single(r => r.Action == "GetInstalledSSHKeys").Permissions,   Is.EqualTo(new[] { "stations:read" }));
+                Assert.That(rules.Single(r => r.Action == "OpenSSHTunnel").Permissions,         Is.EqualTo(new[] { "ssh:run" }));
+                Assert.That(rules.Single(r => r.Action == "AddSignaturePolicy").Permissions,    Is.EqualTo(new[] { "signatures:edit" }));
+
+                Assert.That(operatorPerms, Does.Contain("connections:run").And.Contain("stations:read"));
+                Assert.That(operatorPerms, Does.Not.Contain("stations:edit").And.Not.Contain("connections:edit"));
+                Assert.That(supportPerms,  Does.Contain("reset:run").And.Not.Contain("reset-immediate:run"));
+                Assert.That(adminPerms,    Does.Contain("stations:edit").And.Contain("commissioning:run").And.Contain("signatures:edit"));
+                Assert.That(unknownPerms,  Is.Empty);
+
+            });
+
+        }
+
+        #endregion
+
     }
 
 }

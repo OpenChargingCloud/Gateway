@@ -71,8 +71,10 @@ namespace cloud.charging.open.Gateway
     /// are OCPPServingNode's (see Gateway.Serving.cs) - and by a CSMS it
     /// cannot connect to, on the same port, as a connection the other end makes.
     ///
-    /// Not here yet: what a gateway is for, handing messages on from one side
-    /// to the other.
+    /// And it forwards: what a charging station sends up goes to its CSMS (by
+    /// forwarding target priority, or the back end in charge), what a CSMS asks
+    /// goes down to its station, in OCPP 2.1 and in OCPP 1.6 passed through,
+    /// holding back charging-session messages while their CSMS is away.
     /// </remarks>
     public partial class Gateway : OCPPServingNode
     {
@@ -279,7 +281,9 @@ namespace cloud.charging.open.Gateway
             gw01 = BuildOCPPNode(this.OCPP);
 
             // OCPP 1.6 passed through: under the gateway's name, as gw01.
-            gw16 = new ForwardingNode16(gw01.Id, DNSClient: DNSClient, Clock: TimeProvider);
+            // "this." because the constructor parameters of the same name
+            // shadow the node's own DNS client and clock (and are null by default).
+            gw16 = new ForwardingNode16(gw01.Id, DNSClient: this.DNSClient, Clock: this.TimeProvider);
 
             // What only the CSMS asks - SetVariables, Reset and the like - over
             // the gateway's line up to it, and from no station; and what a

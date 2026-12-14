@@ -211,26 +211,28 @@ namespace cloud.charging.open.Gateway.Tests
         #endregion
 
 
-        #region AGatewayKnowsTheNodesResourcesItsOwnTwoAndFourRoles()
+        #region AGatewayKnowsTheNodesResourcesItsOwnThreeAndFourRoles()
 
         /// <summary>
         /// The node brings the viewer, the support and the administrators, and
-        /// the gateway its operator - and two resources of its own beside what
-        /// every node has: its connections, and the stations below it.
+        /// the gateway its operator - and three resources of its own beside what
+        /// every node has: its connections, the stations below it, and commissioning.
         /// </summary>
         [Test]
-        public void AGatewayKnowsTheNodesResourcesItsOwnTwoAndFourRoles()
+        public void AGatewayKnowsTheNodesResourcesItsOwnThreeAndFourRoles()
         {
 
             var node = GatewayFrom();
 
             Assert.Multiple(() => {
-                Assert.That(node.Roles,             Is.EqualTo(new[] { "viewer", "support", "operator", WWCPNode.AdminRole.ToString() }));
-                Assert.That(node.Access.Resources,  Is.EqualTo(NodeResources.All.Append(GatewayAccess.Connections).Append(GatewayAccess.Stations).Append(GatewayAccess.Commissioning)));
-                Assert.That(GatewayAccess.Connections, Is.EqualTo("connections"),
+                Assert.That(node.Roles,                    Is.EqualTo(new[] { "viewer", "support", "operator", WWCPNode.AdminRole.ToString() }));
+                Assert.That(node.Access.Resources,         Is.EqualTo(NodeResources.All.Append(GatewayAccess.Connections).Append(GatewayAccess.Stations).Append(GatewayAccess.Commissioning)));
+                Assert.That(GatewayAccess.Connections,     Is.EqualTo("connections"),
                             "the pages of the connections ask for it under the name a charging station gives it");
-                Assert.That(GatewayAccess.Stations,    Is.EqualTo("stations"),
+                Assert.That(GatewayAccess.Stations,        Is.EqualTo("stations"),
                             "the pages of the station server ask for it under the name a local controller gives it");
+                Assert.That(GatewayAccess.Commissioning,   Is.EqualTo("commissioning"),
+                            "the commissioning page asks for it under OCPPServingNode's resource name");
             });
 
         }
@@ -264,6 +266,18 @@ namespace cloud.charging.open.Gateway.Tests
         [TestCase("viewer",       "connections:edit",    false)]
         [TestCase("viewer",       "stations:read",       true)]
         [TestCase("viewer",       "stations:edit",       false)]
+        [TestCase("viewer",       "commissioning:read",  true)]
+        [TestCase("viewer",       "commissioning:edit",  false)]
+        [TestCase("viewer",       "commissioning:run",   false)]
+
+        [TestCase("support",      "state:read",          true)]
+        [TestCase("support",      "state:run",           true)]
+        [TestCase("support",      "reset:run",           true)]
+        [TestCase("support",      "reset-immediate:run", false)]
+        [TestCase("support",      "configuration:read",  false)]
+        [TestCase("support",      "dns:edit",            false)]
+        [TestCase("support",      "stations:edit",       false)]
+        [TestCase("support",      "commissioning:run",   false)]
 
         [TestCase("operator",     "configuration:read",  true)]
         [TestCase("operator",     "dns:read",            true)]
@@ -280,6 +294,9 @@ namespace cloud.charging.open.Gateway.Tests
         [TestCase("operator",     "connections:edit",    false)]
         [TestCase("operator",     "stations:read",       true)]
         [TestCase("operator",     "stations:edit",       false)]
+        [TestCase("operator",     "commissioning:read",  true)]
+        [TestCase("operator",     "commissioning:edit",  false)]
+        [TestCase("operator",     "commissioning:run",   false)]
 
         [TestCase("systemadmin",  "dns:edit",            true)]
         [TestCase("systemadmin",  "nts:edit",            true)]
@@ -289,6 +306,9 @@ namespace cloud.charging.open.Gateway.Tests
         [TestCase("systemadmin",  "connections:edit",    true)]
         [TestCase("systemadmin",  "connections:run",     true)]
         [TestCase("systemadmin",  "stations:edit",       true)]
+        [TestCase("systemadmin",  "commissioning:read",  true)]
+        [TestCase("systemadmin",  "commissioning:edit",  true)]
+        [TestCase("systemadmin",  "commissioning:run",   true)]
         public void EachRoleMayDoWhatItAlwaysMayDo(String Role, String Permission, Boolean Allowed)
         {
 

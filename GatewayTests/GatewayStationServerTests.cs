@@ -741,9 +741,9 @@ namespace cloud.charging.open.Gateway.Tests
                         Is.True,
                         csms.OutboundConnections.GetValueOrDefault(connection) ?? "never connected");
 
-            Assert.That(await Until(() => above.ConnectionStates.GetValueOrDefault(inbound)?.Status == ConnectionStatus.Connected),
+            Assert.That(await Until(() => above.ConnectionStates.GetValueOrDefault(inbound!)?.Status == ConnectionStatus.Connected),
                         Is.True,
-                        above.OutboundConnections.GetValueOrDefault(inbound) ?? "never let in");
+                        above.OutboundConnections.GetValueOrDefault(inbound!) ?? "never let in");
 
             Assert.That(above.WebSocketLogins.Logins.Select(login => login.Login), Is.EqualTo(new[] { User_Id.Parse("csms01") }), "the CSMS signed in with another login than its own");
 

@@ -67,6 +67,8 @@ export const configurationPage: Page = {
                             configuration.ocpp
                         )}
 
+                        ${cardView('Charging stations', 'fa-charging-station', configuration.stationServer)}
+
                         ${librariesCardView(configuration.assemblies)}
 
                     </div>

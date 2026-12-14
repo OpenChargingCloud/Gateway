@@ -40,8 +40,8 @@ namespace cloud.charging.open.Gateway
 
     /// <summary>
     /// What a gateway says of itself to the connecting it shares with every node
-    /// that connects to a CSMS: that it is a gateway, that it speaks OCPP 2.1 and no
-    /// OCPP 1.6, and where its connections and its SSH key are kept.
+    /// that connects to a CSMS: that it is a gateway, that it speaks OCPP 2.1 and
+    /// passes OCPP 1.6 through, and where its connections and its SSH key are kept.
     /// </summary>
     /// <remarks>
     /// <para>

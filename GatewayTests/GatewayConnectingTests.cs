@@ -421,6 +421,55 @@ namespace cloud.charging.open.Gateway.Tests
 
         #endregion
 
+        #region BothOCPPNodesShareTheGatewaysDNSClientAndClock()
+
+        /// <summary>
+        /// Both the OCPP 2.1 node and the OCPP 1.6 forwarding node receive the
+        /// gateway's own DNS client and clock even when the caller passes neither
+        /// to the constructor (guarding against constructor parameter shadowing).
+        /// </summary>
+        [Test]
+        public async Task BothOCPPNodesShareTheGatewaysDNSClientAndClock()
+        {
+
+            var file = Path.Combine(directory, WWCPConfigFile.DefaultFileName);
+            File.WriteAllText(file, NoTimeServers);
+
+            await using var inspectable = new InspectableGateway(
+                                              HTTPPort:        TestPorts.Free(),
+                                              AccountsPath:    Path.Combine(directory, "accounts"),
+                                              ConfigFile:      new WWCPConfigFile(file),
+                                              LogToConsole:    false,
+                                              BridgeDebugLog:  false
+                                          );
+
+            Assert.Multiple(() => {
+                Assert.That(inspectable.Node.DNSClient,           Is.SameAs(inspectable.DNSClient));
+                Assert.That(inspectable.Node.Clock,               Is.SameAs(inspectable.TimeProvider));
+                Assert.That(inspectable.ExposedNode16,            Is.Not.Null);
+                Assert.That(inspectable.ExposedNode16!.DNSClient, Is.SameAs(inspectable.DNSClient));
+                Assert.That(inspectable.ExposedNode16!.Clock,     Is.SameAs(inspectable.TimeProvider));
+            });
+
+        }
+
+        private sealed class InspectableGateway(IPPort          HTTPPort,
+                                                String          AccountsPath,
+                                                WWCPConfigFile  ConfigFile,
+                                                Boolean         LogToConsole,
+                                                Boolean         BridgeDebugLog)
+            : Gateway(HTTPPort:        HTTPPort,
+                      AccountsPath:    AccountsPath,
+                      ConfigFile:      ConfigFile,
+                      LogToConsole:    LogToConsole,
+                      BridgeDebugLog:  BridgeDebugLog)
+        {
+            public cloud.charging.open.protocols.OCPPv1_6.NetworkingNode.AOCPPNetworkingNode? ExposedNode16
+                => Node16;
+        }
+
+        #endregion
+
     }
 
 }
