@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <Features>$(Features);runtime-async=on</Features>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>cloud.charging.open.Gateway</RootNamespace>
@@ -59,7 +60,7 @@
 
   <ItemGroup Label="Frontend">
     <FrontendInput Include="$(FrontendDir)src\**\*" />
-    <FrontendInput Include="$(FrontendDir)package.json;$(FrontendDir)package-lock.json;$(FrontendDir)tsconfig.json;$(FrontendDir)webpack.config.js" />
+    <FrontendInput Include="$(FrontendDir)package.json;$(FrontendDir)package-lock.json;$(FrontendDir)tsconfig.json;$(FrontendDir)webpack.config.cjs" />
     <!-- What every kind of node shares, bundled in as "@node/...": without it
          here, a new WWCP_Node changed only files the build did not look at,
          the bundle was up to date, and the old one was embedded. -->

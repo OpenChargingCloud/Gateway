@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "The web interface of the OpenChargingCloud Gateway: HTML, SCSS and TypeScript bundled by webpack, served by the Hermod HTTP/1.1 server.",
   "private": true,
+  "type": "module",
   "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=22"
